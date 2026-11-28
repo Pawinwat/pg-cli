@@ -8,7 +8,24 @@ Run `sh ./build-linux.sh` on Linux or `.\build-windows.ps1` in Windows PowerShel
 
 ## Use
 
-Set `PGPASSWORD` if your server requires a password:
+If your server requires a password, set it in the same terminal before connecting. In PowerShell:
+
+```powershell
+$secret = Read-Host 'Password' -AsSecureString
+$env:PGPASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
+.\out\pg-cli.exe -h db.example.com -U app -d appdb
+```
+
+In Bash:
+
+```sh
+read -rsp 'Password: ' PGPASSWORD
+echo
+export PGPASSWORD
+./out/pg-cli -h db.example.com -U app -d appdb
+```
+
+Enter the password when prompted; it will not appear on screen. `PGPASSWORD` is optional when the server allows a connection without one. The CLI itself does not prompt for a password. Other examples:
 
 ```sh
 ./out/pg-cli -h db.example.com -p 5432 -U app -d appdb
