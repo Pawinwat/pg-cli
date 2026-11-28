@@ -6,9 +6,29 @@ import (
 	"database/sql/driver"
 	"errors"
 	"io"
+	"os"
 	"reflect"
+	"strings"
 	"testing"
 )
+
+func TestPasswordPromptRequiresTerminal(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+	stdin := os.Stdin
+	os.Stdin = reader
+	defer func() { os.Stdin = stdin }()
+	t.Setenv("PGPASSWORD", "already-set")
+
+	err = run([]string{"-U", "app", "-d", "appdb", "-W"}, strings.NewReader(""), io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "-W requires a terminal") {
+		t.Fatalf("run with -W and piped input: %v", err)
+	}
+}
 
 func TestSplitSQL(t *testing.T) {
 	statements, rest := splitSQL("select 'a;''b' from dual; -- ignored ;\nselect 2 /* ; */ from dual; select 3")

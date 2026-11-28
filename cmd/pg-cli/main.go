@@ -17,6 +17,7 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"golang.org/x/term"
 )
 
 func main() {
@@ -36,13 +37,14 @@ func run(args []string, in io.Reader, out, stderr io.Writer) error {
 	command := flags.String("c", "", "execute SQL and exit")
 	file := flags.String("f", "", "execute SQL file and exit")
 	csvOutput := flags.Bool("csv", false, "write query results as CSV")
+	promptPassword := flags.Bool("W", false, "force password prompt")
 	help := flags.Bool("help", false, "show help")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *help {
-		fmt.Fprintln(out, "Usage: pg-cli [-h host] [-p port] -U user -d database [-c SQL | -f file] [--csv]")
-		fmt.Fprintln(out, "Password: PGPASSWORD (optional). Interactive commands: \\q, \\help.")
+		fmt.Fprintln(out, "Usage: pg-cli [-h host] [-p port] -U user -d database [-W] [-c SQL | -f file] [--csv]")
+		fmt.Fprintln(out, "Password: -W prompts; otherwise PGPASSWORD is optional. Interactive commands: \\q, \\help.")
 		flags.SetOutput(out)
 		flags.PrintDefaults()
 		return nil
@@ -59,8 +61,16 @@ func run(args []string, in io.Reader, out, stderr io.Writer) error {
 	if *user == "" || *database == "" || *host == "" || *port < 1 || *port > 65535 {
 		return errors.New("valid -h, -p, -U and -d values are required; see --help")
 	}
+	password := os.Getenv("PGPASSWORD")
+	if *promptPassword {
+		var err error
+		password, err = readPassword(os.Stdin, stderr)
+		if err != nil {
+			return err
+		}
+	}
 	dsn := url.URL{Scheme: "postgres", Host: net.JoinHostPort(*host, strconv.Itoa(*port)), Path: "/" + *database}
-	if password := os.Getenv("PGPASSWORD"); password != "" {
+	if password != "" {
 		dsn.User = url.UserPassword(*user, password)
 	} else {
 		dsn.User = url.User(*user)
@@ -88,6 +98,20 @@ func run(args []string, in io.Reader, out, stderr io.Writer) error {
 	}
 	interactive := *command == "" && *file == "" && in == os.Stdin
 	return readSQL(db, in, out, stderr, interactive, *csvOutput)
+}
+
+func readPassword(terminal *os.File, out io.Writer) (string, error) {
+	fd := int(terminal.Fd())
+	if !term.IsTerminal(fd) {
+		return "", errors.New("-W requires a terminal")
+	}
+	fmt.Fprint(out, "Password: ")
+	password, err := term.ReadPassword(fd)
+	fmt.Fprintln(out)
+	if err != nil {
+		return "", fmt.Errorf("read password: %w", err)
+	}
+	return string(password), nil
 }
 
 func readSQL(db *sql.DB, in io.Reader, out, stderr io.Writer, interactive, csvOutput bool) error {
