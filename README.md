@@ -35,7 +35,11 @@ export PGPASSWORD
 ./out/pg-cli -h db.example.com -U app -d appdb
 ```
 
-Enter the password when prompted; it will not appear on screen. `PGPASSWORD` is optional when the server allows a connection without one. Other examples:
+Enter the password when prompted; it will not appear on screen. `PGPASSWORD` is optional when the server allows a connection without one.
+
+To supply a literal password instead, run `$env:PGPASSWORD = 'your-password'` in PowerShell or `export PGPASSWORD='your-password'` in Bash before connecting. Replace the placeholder with your password. No CLI flag or argument accepts a password string; a literal shell command may leave it in shell history.
+
+Other examples:
 
 ```sh
 ./out/pg-cli -h db.example.com -p 5432 -U app -d appdb
